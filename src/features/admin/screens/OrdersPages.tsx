@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import type { ListResponse, OrderDetail, OrderListItem } from '../../../../shared/api/panel-contracts'
+import type { ListResponse, OrderDetail, OrderListItem, OrderPayment } from '../../../../shared/api/panel-contracts'
+import { ZoomableImage } from '../../../components/ui/AuthedImage'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useStaffSession } from '../../auth/auth-context'
 import {
@@ -226,20 +227,18 @@ function OrderPayment({ order }: { order: OrderDetail }) {
         {paid ? `Pagado: ${formatMoney(order.total)}` : pay.tone === 'muted' ? pay.label : 'Falta confirmar el pago'}
       </p>
       {!paid && pay.tone !== 'muted' && (
-        <p className="text-lg text-carbon-600">El cliente debe pagar {formatMoney(order.total)} por Yape. Revisa tu app antes de enviar el pedido.</p>
+        <p className="text-lg text-carbon-600">
+          El cliente debe pagar {formatMoney(order.total)} por Yape, Plin o depósito al BCP. Revisa la app o la cuenta del banco antes de enviar el pedido.
+        </p>
       )}
       {order.payments.map((p) => (
-        <p key={p.id} className="text-base text-carbon">
-          Yape de {formatMoney(p.amount)}, {formatDateTime(p.createdAt)}
-          {p.proofUrl && (
-            <>
-              {' '}
-              <a href={p.proofUrl} target="_blank" rel="noreferrer" className="font-bold text-madera-700 underline">
-                Ver captura
-              </a>
-            </>
-          )}
-        </p>
+        <div key={p.id} className="grid gap-2">
+          <p className="text-base text-carbon">
+            {paymentMethodLabel(p)} de {formatMoney(p.amount)}, {formatDateTime(p.createdAt)}
+            {p.operationCode && <span className="text-carbon-600"> · Operación {p.operationCode}</span>}
+          </p>
+          {p.proofUrl && <ZoomableImage url={p.proofUrl} alt={`Constancia de pago: ${paymentMethodLabel(p)}`} />}
+        </div>
       ))}
     </section>
   )
@@ -463,4 +462,14 @@ export function OrderDetailPage() {
       </QueryView>
     </div>
   )
+}
+
+const BANK_NAMES: Record<string, string> = { bcp: 'BCP', interbank: 'Interbank', bbva: 'BBVA', scotiabank: 'Scotiabank' }
+
+/** Cómo pagó el cliente, para leerlo de un vistazo: «Yape», «Plin» o «Depósito o transferencia desde BBVA». */
+function paymentMethodLabel(p: OrderPayment): string {
+  if (p.provider === 'plin') return 'Plin'
+  if (p.method === 'yape') return p.provider === 'yape' ? 'Yape' : 'Yape o Plin'
+  const bank = p.provider ? BANK_NAMES[p.provider] : undefined
+  return bank ? `Depósito o transferencia desde ${bank}` : 'Depósito o transferencia'
 }
