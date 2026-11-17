@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { isEmailLinkType, markRecovery } from '../features/auth/recovery'
 
 /**
  * Cliente de Supabase del navegador. Solo se usa para la sesión del personal
@@ -8,7 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
  * Devuelve null si el ambiente no tiene Supabase configurado.
  */
 let client: SupabaseClient | null | undefined
-let invited = false
+let fromEmailLink = false
 
 /** El enlace del correo de invitación de Supabase vuelve con `type=invite` en el fragmento de la URL. */
 export function isInviteLink(hash: string): boolean {
@@ -16,21 +17,24 @@ export function isInviteLink(hash: string): boolean {
 }
 
 /**
- * La persona abrió el enlace de su invitación y todavía no eligió contraseña. Se lee antes de crear el
- * cliente, porque Supabase borra el fragmento de la URL al tomar la sesión.
+ * Esta pestaña se abrió desde el enlace del correo (invitación u «olvidé mi contraseña») y la persona todavía no
+ * eligió contraseña. Se lee antes de crear el cliente, porque Supabase borra el fragmento de la URL al tomar la sesión.
  */
-export function openedFromInvite(): boolean {
-  return invited
+export function openedFromEmailLink(): boolean {
+  return fromEmailLink
 }
 
-export function inviteHandled(): void {
-  invited = false
+export function emailLinkHandled(): void {
+  fromEmailLink = false
 }
 
 export function getSupabase(): SupabaseClient | null {
   if (client !== undefined) return client
 
-  invited = typeof window !== 'undefined' && isInviteLink(window.location.hash)
+  const hash = typeof window !== 'undefined' ? window.location.hash : ''
+  fromEmailLink = isInviteLink(hash) || isEmailLinkType(hash, 'recovery')
+  // Se marca ANTES de que Supabase guarde la sesión: así las otras pestañas se enteran primero y no entran solas.
+  if (fromEmailLink) markRecovery()
   const url = import.meta.env.VITE_SUPABASE_URL?.trim()
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
   client = url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } }) : null

@@ -93,7 +93,7 @@ const read = (form: HTMLFormElement) => {
  */
 export function LoginPage() {
   useDocumentTitle('Ingresar')
-  const { status, recovering, signIn, requestPasswordReset, updatePassword } = useAuth()
+  const { status, recovering, recoveryElsewhere, signIn, requestPasswordReset, updatePassword, continueAfterRecovery } = useAuth()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const next = safeNextPath(params.get('next'))
@@ -109,7 +109,32 @@ export function LoginPage() {
   }
 
   // Quien llegó por el enlace del correo elige aquí su contraseña nueva, aunque ya tenga sesión.
-  if (status === 'signed_in' && !recovering) return <Navigate to={next} replace />
+  // Las demás pestañas no entran solas mientras se elige la contraseña en la que abrió el enlace.
+  if (status === 'signed_in' && !recovering && !recoveryElsewhere) return <Navigate to={next} replace />
+
+  if (status === 'signed_in' && recoveryElsewhere === 'pending') {
+    return (
+      <AuthNotice title="Revisa la otra pestaña">
+        <p>Abriste el enlace del correo en otra pestaña. Elige ahí tu contraseña nueva.</p>
+        <p className="mt-3">Cuando la guardes, puedes cerrar esta pestaña.</p>
+      </AuthNotice>
+    )
+  }
+
+  if (status === 'signed_in' && recoveryElsewhere === 'done') {
+    return (
+      <AuthNotice
+        title="Contraseña cambiada"
+        actions={
+          <button type="button" className={primaryButtonClass} onClick={continueAfterRecovery}>
+            Ir al panel
+          </button>
+        }
+      >
+        Ya guardaste tu contraseña nueva en la otra pestaña. Puedes cerrar esta.
+      </AuthNotice>
+    )
+  }
 
   if (status === 'unconfigured') {
     return (

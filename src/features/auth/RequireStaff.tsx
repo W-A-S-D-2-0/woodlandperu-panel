@@ -18,7 +18,7 @@ type Check =
  * permisos por sí sola: la API y RLS vuelven a verificarlos en cada operación.
  */
 export function RequireStaff() {
-  const { status, session, signOut } = useAuth()
+  const { status, session, recovering, recoveryElsewhere, signOut } = useAuth()
   const location = useLocation()
   const token = session?.access_token ?? null
   const [check, setCheck] = useState<Check | null>(null)
@@ -73,6 +73,11 @@ export function RequireStaff() {
   if (status === 'signed_out') {
     const next = `${location.pathname}${location.search}`
     return <Navigate to={`/ingresar?next=${encodeURIComponent(next)}`} replace />
+  }
+
+  // Con un cambio de contraseña pendiente (en esta pestaña o en otra) nadie entra al panel: vuelve al inicio de sesión.
+  if (status === 'signed_in' && (recovering || recoveryElsewhere)) {
+    return <Navigate to="/ingresar" replace />
   }
 
   if (status === 'loading' || !current || current.kind === 'checking') {

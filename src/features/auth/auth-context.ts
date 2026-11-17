@@ -15,8 +15,14 @@ export interface AuthContextValue {
   updatePassword: (password: string) => Promise<string | null>
   /** La persona llegó por el enlace de «restablecer contraseña» y debe elegir una nueva. */
   recovering: boolean
+  /** Otra pestaña abrió el enlace del correo: «pending» mientras elige la contraseña, «done» cuando ya la guardó. */
+  recoveryElsewhere: RecoveryElsewhere
+  /** Tras el aviso «ya cambiaste tu contraseña en la otra pestaña», deja entrar al panel desde esta. */
+  continueAfterRecovery: () => void
   signOut: () => Promise<void>
 }
+
+export type RecoveryElsewhere = 'pending' | 'done' | null
 
 /** Largo mínimo de la contraseña (el mismo que exige Supabase en su configuración). */
 export const MIN_PASSWORD_LENGTH = 8
