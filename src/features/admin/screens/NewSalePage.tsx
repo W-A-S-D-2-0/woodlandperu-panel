@@ -148,6 +148,18 @@ function SaleForm({ products }: { products: PanelProduct[] }) {
                   <input className={inputClass} maxLength={200} value={values.customer.companyName} onChange={(e) => setCustomer('companyName', e.target.value)} />
                 </Field>
               )}
+              {values.customer.type === 'business' && (
+                <Field label="RUC" hint="11 dígitos. Va en la factura.">
+                  <input
+                    className={inputClass}
+                    inputMode="numeric"
+                    maxLength={11}
+                    autoComplete="off"
+                    value={values.customer.ruc}
+                    onChange={(e) => setCustomer('ruc', e.target.value.replace(/\D/g, ''))}
+                  />
+                </Field>
+              )}
               <Field label={values.customer.type === 'business' ? 'Nombre del contacto' : 'Nombre y apellido'}>
                 <input className={inputClass} maxLength={160} autoComplete="off" value={values.customer.fullName} onChange={(e) => setCustomer('fullName', e.target.value)} />
               </Field>

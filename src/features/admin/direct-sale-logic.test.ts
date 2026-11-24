@@ -13,7 +13,7 @@ const line = (over: Partial<SaleLine> = {}): SaleLine => ({
 })
 const sale = (over: Partial<SaleValues> = {}): SaleValues => ({
   ...emptySale(),
-  customer: { type: 'individual', fullName: 'Ana Pérez', companyName: '', email: '', phone: '987654321' },
+  customer: { type: 'individual', fullName: 'Ana Pérez', companyName: '', ruc: '', email: '', phone: '987654321' },
   lines: [line()],
   ...over,
 })
@@ -54,10 +54,22 @@ describe('buildDirectOrder', () => {
     expect(!badDiscount.ok && badDiscount.errors[0]).toMatch(/descuento/)
   })
 
-  it('una empresa necesita su razón social', () => {
-    const business = sale({ customer: { ...sale().customer, type: 'business' } })
+  it('una empresa necesita su razón social y su RUC', () => {
+    const business = sale({ customer: { ...sale().customer, type: 'business', ruc: '20601234565' } })
     expect(buildDirectOrder(business).ok).toBe(false)
-    expect(buildDirectOrder({ ...business, customer: { ...business.customer, companyName: 'Acme SAC' } }).ok).toBe(true)
+    const ok = buildDirectOrder({ ...business, customer: { ...business.customer, companyName: 'Acme SAC' } })
+    expect(ok.ok && ok.body.customer).toMatchObject({ companyName: 'Acme SAC', documentType: 'RUC', documentNumber: '20601234565' })
+  })
+
+  it('sin RUC o con un RUC mal escrito no se crea la venta de una empresa', () => {
+    const business = (ruc: string) => sale({ customer: { ...sale().customer, type: 'business', companyName: 'Acme SAC', ruc } })
+    expect(buildDirectOrder(business(''))).toEqual({ ok: false, errors: ['Indica el RUC de la empresa.'] })
+    expect(buildDirectOrder(business('20601234566'))).toMatchObject({ ok: false, errors: [expect.stringMatching(/RUC no es válido/)] })
+  })
+
+  it('a una persona no se le envía RUC aunque se haya escrito antes de cambiar el tipo', () => {
+    const result = buildDirectOrder(sale({ customer: { ...sale().customer, ruc: '20601234565' } }))
+    expect(result.ok && result.body.customer).not.toHaveProperty('documentType')
   })
 })
 

@@ -21,6 +21,8 @@ export interface SaleCustomerValues {
   type: 'individual' | 'business'
   fullName: string
   companyName: string
+  /** RUC de la empresa (11 dígitos); solo se envía si el cliente es empresa. */
+  ruc: string
   email: string
   phone: string
 }
@@ -38,7 +40,7 @@ export interface SaleValues {
 
 export const emptySale = (): SaleValues => ({
   channel: 'whatsapp',
-  customer: { type: 'individual', fullName: '', companyName: '', email: '', phone: '' },
+  customer: { type: 'individual', fullName: '', companyName: '', ruc: '', email: '', phone: '' },
   lines: [],
   discount: '',
   shippingAddress: '',
@@ -88,6 +90,7 @@ export function buildDirectOrder(values: SaleValues): { ok: true; body: DirectOr
       type: c.type,
       fullName: c.fullName,
       companyName: c.type === 'business' ? blank(c.companyName) : undefined,
+      ...(c.type === 'business' && blank(c.ruc) ? { documentType: 'RUC', documentNumber: c.ruc.replace(/[\s.-]/g, '') } : {}),
       email: blank(c.email),
       phone: blank(c.phone),
     },
