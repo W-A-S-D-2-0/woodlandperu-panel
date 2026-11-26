@@ -7,6 +7,7 @@ import {
   buildDirectOrder,
   emptySale,
   lineTotal,
+  appliesIgv,
   saleSummary,
   stepQuantity,
   suggestedPrice,
@@ -125,7 +126,9 @@ function SaleForm({ products }: { products: PanelProduct[] }) {
     const qty = Number(line.quantity)
     return variant && Number.isFinite(qty) && qty > 0 ? suggestedPrice(variant, qty) : null
   }
-  const summary = saleSummary(values.lines, values.discount, priceOf)
+  const withIgv = appliesIgv(values)
+  const isBusiness = values.customer.type === 'business'
+  const summary = saleSummary(values.lines, values.discount, priceOf, withIgv)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -275,6 +278,23 @@ function SaleForm({ products }: { products: PanelProduct[] }) {
             </Field>
           </div>
           <div className="grid gap-3">
+            <label
+              className={`flex min-h-16 items-center gap-4 rounded-2xl border-2 px-4 ${withIgv ? 'border-nogal bg-beige/50' : 'border-linea'} ${isBusiness ? '' : 'cursor-pointer'}`}
+            >
+              <input
+                type="checkbox"
+                className="size-6 accent-nogal"
+                checked={withIgv}
+                disabled={isBusiness}
+                onChange={(e) => set('withIgv', e.target.checked)}
+              />
+              <span className="grid">
+                <span className="text-lg font-semibold">Con IGV (18 %)</span>
+                <span className="text-base text-carbon-600">
+                  {isBusiness ? 'Una empresa siempre lleva IGV.' : 'Márcalo si la persona pide su compra con IGV.'}
+                </span>
+              </span>
+            </label>
             <label className={`flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 ${values.customerConfirmed ? 'border-nogal bg-beige/50' : 'border-linea'}`}>
               <input
                 type="checkbox"
@@ -320,17 +340,23 @@ function SaleForm({ products }: { products: PanelProduct[] }) {
           </ul>
         )}
         <dl className="grid gap-1 border-t border-beige/20 pt-4 text-base">
+          {(summary.discount > 0 || withIgv) && (
+            <div className="flex justify-between">
+              <dt>Subtotal</dt>
+              <dd>{formatMoney(summary.subtotal)}</dd>
+            </div>
+          )}
           {summary.discount > 0 && (
-            <>
-              <div className="flex justify-between">
-                <dt>Subtotal</dt>
-                <dd>{formatMoney(summary.subtotal)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Descuento</dt>
-                <dd>− {formatMoney(summary.discount)}</dd>
-              </div>
-            </>
+            <div className="flex justify-between">
+              <dt>Descuento</dt>
+              <dd>− {formatMoney(summary.discount)}</dd>
+            </div>
+          )}
+          {withIgv && (
+            <div className="flex justify-between">
+              <dt>IGV (18 %)</dt>
+              <dd>{formatMoney(summary.igv)}</dd>
+            </div>
           )}
           <div className="flex items-baseline justify-between">
             <dt className="text-lg">Total</dt>

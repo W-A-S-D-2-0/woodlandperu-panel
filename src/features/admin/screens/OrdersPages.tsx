@@ -297,7 +297,7 @@ function OrderItems({ order }: { order: OrderDetail }) {
         ))}
       </ul>
       <dl className="mt-5 grid gap-1 border-t border-linea pt-4 text-lg">
-        {(order.discountTotal > 0 || order.shippingTotal > 0) && (
+        {(order.discountTotal > 0 || order.shippingTotal > 0 || order.igvTotal > 0) && (
           <div className="flex justify-between text-carbon-600">
             <dt>Subtotal</dt>
             <dd>{formatMoney(order.subtotal)}</dd>
@@ -313,6 +313,12 @@ function OrderItems({ order }: { order: OrderDetail }) {
           <div className="flex justify-between text-carbon-600">
             <dt>Envío</dt>
             <dd>{formatMoney(order.shippingTotal)}</dd>
+          </div>
+        )}
+        {order.igvTotal > 0 && (
+          <div className="flex justify-between text-carbon-600">
+            <dt>IGV (18 %)</dt>
+            <dd>{formatMoney(order.igvTotal)}</dd>
           </div>
         )}
         <div className="flex justify-between text-xl font-bold">

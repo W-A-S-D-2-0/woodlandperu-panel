@@ -87,6 +87,9 @@ export const convertQuoteBody = z.object({
 
 export const confirmOrderBody = z.object({ customerConfirmed: z.boolean() })
 
+/** La administración revisó la app de Yape o Plin: el pago de la captura llegó (`approved`) o no. */
+export const reviewPaymentBody = z.object({ approved: z.boolean() })
+
 /** Cambios directos permitidos: el resto de estados pasa por confirmar, despachar o cancelar. */
 export const orderStatusBody = z.object({ status: z.enum(['in_production', 'ready']) })
 
@@ -138,6 +141,8 @@ export const directOrderBody = z
     customer: directOrderCustomer,
     items: z.array(directOrderItem).min(1, 'Agrega al menos un producto.').max(50),
     discountTotal: money.default(0),
+    /** Con IGV (18 %). Una empresa lo lleva siempre; para una persona es opcional. */
+    withIgv: z.boolean().default(false),
     shippingAddress: optionalText(500).optional(),
     internalNotes: optionalText(2000).optional(),
     deliveryEstimateNote: optionalText(300).optional(),

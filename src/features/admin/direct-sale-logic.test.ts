@@ -71,6 +71,15 @@ describe('buildDirectOrder', () => {
     const result = buildDirectOrder(sale({ customer: { ...sale().customer, ruc: '20601234565' } }))
     expect(result.ok && result.body.customer).not.toHaveProperty('documentType')
   })
+
+  it('una persona lleva IGV solo si se marca; una empresa, siempre', () => {
+    const plain = buildDirectOrder(sale())
+    expect(plain.ok && plain.body.withIgv).toBe(false)
+    const marked = buildDirectOrder(sale({ withIgv: true }))
+    expect(marked.ok && marked.body.withIgv).toBe(true)
+    const business = buildDirectOrder(sale({ customer: { ...sale().customer, type: 'business', companyName: 'Acme SAC', ruc: '20601234565' } }))
+    expect(business.ok && business.body.withIgv).toBe(true)
+  })
 })
 
 describe('precios sugeridos y subtotal', () => {
@@ -114,8 +123,14 @@ describe('elegir tablas y resumen', () => {
     expect(lineTotal(line({ quantity: '2', unitPrice: '90.50' }), priceOf)).toBe(181)
     expect(lineTotal(line({ variantId: undefined, unitPrice: '' }), priceOf)).toBeNull()
     const summary = saleSummary([line({ quantity: '2' }), line({ key: 'b', variantId: undefined })], '20', priceOf)
-    expect(summary).toEqual({ subtotal: 200, discount: 20, total: 180, missingPrices: 1 })
+    expect(summary).toEqual({ subtotal: 200, discount: 20, igv: 0, total: 180, missingPrices: 1 })
     expect(saleSummary([line({ quantity: '1' })], '500', priceOf).total).toBe(0)
     expect(saleSummary([line({ quantity: '1' })], 'abc', priceOf).discount).toBe(0)
+  })
+
+  it('suma el IGV de 18 % sobre el total con descuento', () => {
+    const priceOf = () => 100
+    expect(saleSummary([line({ quantity: '2' })], '20', priceOf, true)).toEqual({ subtotal: 200, discount: 20, igv: 32.4, total: 212.4, missingPrices: 0 })
+    expect(saleSummary([line({ quantity: '2' })], '', priceOf).igv).toBe(0)
   })
 })

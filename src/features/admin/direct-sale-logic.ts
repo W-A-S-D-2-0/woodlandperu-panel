@@ -34,6 +34,8 @@ export interface SaleValues {
   discount: string
   shippingAddress: string
   internalNotes: string
+  /** Con IGV. Una empresa lo lleva siempre (ver `appliesIgv`); para una persona lo marca el equipo. */
+  withIgv: boolean
   customerConfirmed: boolean
   confirm: boolean
 }
@@ -45,9 +47,16 @@ export const emptySale = (): SaleValues => ({
   discount: '',
   shippingAddress: '',
   internalNotes: '',
+  withIgv: false,
   customerConfirmed: false,
   confirm: false,
 })
+
+/** IGV del Perú (18 %). El cálculo que vale es el de la base de datos; aquí solo se muestra. */
+export const IGV_RATE = 0.18
+
+/** Una empresa compra siempre con IGV; una persona, solo si se marcó. */
+export const appliesIgv = (values: Pick<SaleValues, 'customer' | 'withIgv'>) => values.customer.type === 'business' || values.withIgv
 
 const blank = (value: string) => (value.trim() === '' ? undefined : value.trim())
 
@@ -96,6 +105,7 @@ export function buildDirectOrder(values: SaleValues): { ok: true; body: DirectOr
     },
     items,
     discountTotal: discount ?? 0,
+    withIgv: appliesIgv(values),
     shippingAddress: blank(values.shippingAddress),
     internalNotes: blank(values.internalNotes),
     customerConfirmed: values.customerConfirmed,
@@ -132,15 +142,18 @@ export function lineTotal(line: SaleLine, priceOf: (line: SaleLine) => number | 
   return Math.round(price * qty * 100) / 100
 }
 
-/** Resumen de la venta: total a cobrar (sin bajar de 0) y cuántas filas aún no tienen precio. */
-export function saleSummary(lines: readonly SaleLine[], discountText: string, priceOf: (line: SaleLine) => number | null) {
+/** Resumen de la venta: total a cobrar (sin bajar de 0, con IGV si corresponde) y cuántas filas aún no tienen precio. */
+export function saleSummary(lines: readonly SaleLine[], discountText: string, priceOf: (line: SaleLine) => number | null, withIgv = false) {
   const subtotal = saleSubtotal(lines, priceOf)
   const discount = parseDecimal(discountText)
   const validDiscount = discount !== null && !Number.isNaN(discount) ? discount : 0
+  const base = Math.max(0, Math.round((subtotal - validDiscount) * 100) / 100)
+  const igv = withIgv ? Math.round(base * IGV_RATE * 100) / 100 : 0
   return {
     subtotal,
     discount: validDiscount,
-    total: Math.max(0, Math.round((subtotal - validDiscount) * 100) / 100),
+    igv,
+    total: Math.round((base + igv) * 100) / 100,
     missingPrices: lines.filter((l) => lineTotal(l, priceOf) === null).length,
   }
 }
