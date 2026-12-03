@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addVariantLine, buildDirectOrder, emptySale, lineTotal, saleSubtotal, saleSummary, stepQuantity, suggestedPrice, type SaleLine, type SaleValues } from './direct-sale-logic'
+import { addVariantLine, buildDirectOrder, draftTitle, emptySale, saleFromDraft, lineTotal, saleSubtotal, saleSummary, stepQuantity, suggestedPrice, type SaleLine, type SaleValues } from './direct-sale-logic'
 
 const VARIANT = '3f2b8c1e-5d4a-4e7b-9a10-2c6d8e9f0a1b'
 const line = (over: Partial<SaleLine> = {}): SaleLine => ({
@@ -132,5 +132,23 @@ describe('elegir tablas y resumen', () => {
     const priceOf = () => 100
     expect(saleSummary([line({ quantity: '2' })], '20', priceOf, true)).toEqual({ subtotal: 200, discount: 20, igv: 32.4, total: 212.4, missingPrices: 0 })
     expect(saleSummary([line({ quantity: '2' })], '', priceOf).igv).toBe(0)
+  })
+})
+
+describe('borradores', () => {
+  const line: SaleLine = { key: 'a', variantId: 'v1', label: 'Nuiti Estándar', quantity: '3', unitPrice: '', customization: '' }
+
+  it('se nombran por la empresa, la persona o lo que se lleva', () => {
+    const sale = emptySale()
+    expect(draftTitle(sale)).toBe('Venta sin cliente')
+    expect(draftTitle({ ...sale, lines: [line] })).toBe('3 × Nuiti Estándar')
+    expect(draftTitle({ ...sale, customer: { ...sale.customer, fullName: ' Ana ' } })).toBe('Ana')
+    expect(draftTitle({ ...sale, customer: { ...sale.customer, type: 'business', companyName: 'PROMUNE', fullName: 'Ana' } })).toBe('PROMUNE')
+  })
+
+  it('vuelven al formulario tal como se guardaron, y lo que falte queda vacío', () => {
+    const sale: SaleValues = { ...emptySale(), lines: [line], discount: '10', customer: { ...emptySale().customer, fullName: 'Ana' } }
+    expect(saleFromDraft(JSON.parse(JSON.stringify(sale)) as Record<string, unknown>)).toEqual(sale)
+    expect(saleFromDraft({ customer: { fullName: 'Ana' }, lines: 'x' })).toEqual({ ...emptySale(), customer: { ...emptySale().customer, fullName: 'Ana' } })
   })
 })
