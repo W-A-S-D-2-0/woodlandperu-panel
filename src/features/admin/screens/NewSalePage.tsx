@@ -1,13 +1,15 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
-import type { ListResponse, PanelProduct, PanelVariant } from '../../../../shared/api/panel-contracts'
+import { useNavigate, useSearchParams } from 'react-router'
+import type { ListResponse, PanelProduct, PanelVariant, SaleDraft } from '../../../../shared/api/panel-contracts'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import {
   addVariantLine,
   buildDirectOrder,
+  draftTitle,
   emptySale,
   lineTotal,
   appliesIgv,
+  saleFromDraft,
   saleSummary,
   stepQuantity,
   suggestedPrice,
@@ -98,11 +100,16 @@ function ProductTile({ product, countOf, onAdd }: { product: PanelProduct; count
   )
 }
 
-function SaleForm({ products }: { products: PanelProduct[] }) {
+function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleDraft }) {
   const navigate = useNavigate()
   const { run, pending, error } = useAdminAction()
-  const [values, setValues] = useState<SaleValues>(emptySale)
+  const drafts = useAdminAction()
+  const [values, setValues] = useState<SaleValues>(() => (draft ? saleFromDraft(draft.data) : emptySale()))
   const [errors, setErrors] = useState<string[]>([])
+  const [draftId, setDraftId] = useState(draft?.id ?? null)
+  // Lo último guardado como borrador: «Guardado» solo mientras el formulario no cambie.
+  const [savedSnapshot, setSavedSnapshot] = useState(() => (draft ? JSON.stringify(saleFromDraft(draft.data)) : null))
+  const draftSaved = savedSnapshot === JSON.stringify(values)
 
   const active = useMemo(() => products.filter((p) => p.isActive && p.variants.some((v) => v.isActive)), [products])
   const byId = useMemo(() => new Map(active.flatMap((p) => p.variants.map((v) => [v.id, v] as const))), [active])
@@ -136,7 +143,24 @@ function SaleForm({ products }: { products: PanelProduct[] }) {
     if (!result.ok) return setErrors(result.errors)
     setErrors([])
     const created = await run<{ orderId: string }>('POST', '/orders', result.body)
-    if (created) void navigate(`/pedidos/${created.orderId}`)
+    if (!created) return
+    // Ya es un pedido: el borrador sobra. Si no se pudo borrar, queda en la lista para descartarlo a mano.
+    if (draftId) await drafts.run('POST', `/sale-drafts/${draftId}/delete`)
+    void navigate(`/pedidos/${created.orderId}`)
+  }
+
+  async function saveDraft() {
+    const body = { title: draftTitle(values), data: values }
+    const snapshot = JSON.stringify(values)
+    if (draftId) {
+      if (await drafts.run('PATCH', `/sale-drafts/${draftId}`, body)) setSavedSnapshot(snapshot)
+      return
+    }
+    const created = await drafts.run<{ id: string }>('POST', '/sale-drafts', body)
+    if (created) {
+      setDraftId(created.id)
+      setSavedSnapshot(snapshot)
+    }
   }
 
   return (
@@ -386,21 +410,45 @@ function SaleForm({ products }: { products: PanelProduct[] }) {
         <button type="submit" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-marfil px-7 text-lg font-extrabold text-nogal transition-colors hover:bg-beige disabled:cursor-not-allowed disabled:opacity-50" disabled={pending || values.lines.length === 0}>
           {pending ? 'Guardando…' : values.confirm ? 'Crear y apartar tablas' : 'Crear venta'}
         </button>
+        {/* Para cuando el cliente aún no paga: se guarda lo armado sin crear el pedido. */}
+        <div className="grid gap-2 border-t border-beige/20 pt-4">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-beige/40 px-6 text-lg font-bold text-marfil transition-colors hover:bg-beige/10 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={drafts.pending || pending || draftSaved}
+            onClick={() => void saveDraft()}
+          >
+            {drafts.pending ? 'Guardando…' : draftSaved ? '✓ Borrador guardado' : draftId ? 'Guardar cambios del borrador' : 'Guardar como borrador'}
+          </button>
+          <p className="text-base text-arena">Si el cliente aún no paga. Lo encuentras luego en Pedidos, en «Borradores».</p>
+          {drafts.error && <Notice>{drafts.error}</Notice>}
+        </div>
       </aside>
     </form>
+  )
+}
+
+/** Abre un borrador guardado (?borrador=id) con el formulario tal como quedó. */
+function DraftSaleForm({ products, draftId }: { products: PanelProduct[]; draftId: string }) {
+  const { state, reload } = useAdminQuery<SaleDraft>(`/sale-drafts/${draftId}`)
+  return (
+    <QueryView state={state} onRetry={reload}>
+      {(draft) => <SaleForm key={draft.id} products={products} draft={draft} />}
+    </QueryView>
   )
 }
 
 export function NewSalePage() {
   useDocumentTitle('Nueva venta')
   const { state, reload } = useAdminQuery<ListResponse<PanelProduct>>('/products')
+  const draftId = useSearchParams()[0].get('borrador')
 
   return (
     <div className="mx-auto max-w-6xl">
       <BackLink to="/pedidos">Volver a pedidos</BackLink>
       <PageHeader title="Nueva venta" intro="Para ventas por WhatsApp o en persona, sin cotización previa." />
       <QueryView state={state} onRetry={reload}>
-        {({ items }) => <SaleForm products={items} />}
+        {({ items }) => (draftId ? <DraftSaleForm products={items} draftId={draftId} /> : <SaleForm products={items} />)}
       </QueryView>
     </div>
   )
