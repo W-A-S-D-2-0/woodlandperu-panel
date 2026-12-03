@@ -1,11 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { CustomerDetail, CustomerListItem, ListResponse } from '../../../../shared/api/panel-contracts'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { formatDateTime, formatMoney, orderStatusLabels, orderTone, plural, quoteStatusLabels, quoteTone, whatsappLink } from '../panel-logic'
 import { customerSummary, customerTypeLabels } from '../people-logic'
 import { useAdminAction, useAdminQuery } from '../use-admin-api'
-import { BackLink, Badge, Card, EmptyState, Field, inputClass, listRow, listSurface, Notice, PageHeader, primaryButton, QueryView, secondaryButton } from '../ui'
+import { BackLink, Badge, Card, dangerButton, EmptyState, Field, inputClass, listRow, listSurface, Notice, PageHeader, primaryButton, QueryView, secondaryButton } from '../ui'
 
 const monthYear = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' })
 
@@ -258,7 +258,49 @@ function CustomerView({ c, reload }: { c: CustomerDetail; reload: () => void }) 
           </Card>
         </div>
       </div>
+
+      <DeleteCustomer c={c} />
     </div>
+  )
+}
+
+/** Eliminar va aparte, abajo y en dos pasos: borra también sus cotizaciones, chats y pedidos cancelados. */
+function DeleteCustomer({ c }: { c: CustomerDetail }) {
+  const { run, pending, error } = useAdminAction()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+
+  async function remove() {
+    if (await run('POST', `/customers/${c.id}/delete`)) void navigate('/clientes', { replace: true })
+  }
+
+  return (
+    <section aria-labelledby="eliminar" className="grid gap-4 rounded-2xl border-2 border-dashed border-alerta/30 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="eliminar" className="font-sans text-xl font-bold text-alerta">
+            ¿Es un cliente de prueba?
+          </h2>
+          <p className="text-lg text-carbon-600">Si tiene pedidos sin cancelar, primero cancélalos.</p>
+        </div>
+        <button type="button" className={dangerButton} onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'No eliminar' : 'Eliminar cliente'}
+        </button>
+      </div>
+      {open && (
+        <div className="grid gap-3">
+          <p className="text-lg">
+            Se borran para siempre {c.companyName ?? c.fullName}, sus cotizaciones, sus chats, sus notas y sus pedidos cancelados. No se puede deshacer.
+          </p>
+          <div>
+            <button type="button" className={dangerButton} disabled={pending} onClick={() => void remove()}>
+              Sí, eliminar para siempre
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <Notice>{error}</Notice>}
+    </section>
   )
 }
 
