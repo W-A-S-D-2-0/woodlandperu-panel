@@ -52,6 +52,28 @@ export const emptySale = (): SaleValues => ({
   confirm: false,
 })
 
+/** Nombre del borrador en la lista: la empresa o la persona; si aún no hay cliente, lo que se lleva. */
+export function draftTitle(values: SaleValues): string {
+  const who = (values.customer.type === 'business' ? values.customer.companyName : '').trim() || values.customer.fullName.trim()
+  const what = values.lines.map((l) => `${Number(l.quantity) || 0} × ${l.label || 'pieza a medida'}`).join(', ')
+  return (who || what || 'Venta sin cliente').slice(0, 200)
+}
+
+/**
+ * Formulario desde un borrador guardado. Lo escribió este mismo panel; si el formulario ganó campos después,
+ * los que falten toman su valor vacío.
+ */
+export function saleFromDraft(data: Record<string, unknown>): SaleValues {
+  const base = emptySale()
+  const draft = data as Partial<SaleValues>
+  return {
+    ...base,
+    ...draft,
+    customer: { ...base.customer, ...draft.customer },
+    lines: Array.isArray(draft.lines) ? draft.lines : [],
+  }
+}
+
 /** IGV del Perú (18 %). El cálculo que vale es el de la base de datos; aquí solo se muestra. */
 export const IGV_RATE = 0.18
 
