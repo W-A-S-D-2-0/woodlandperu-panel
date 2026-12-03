@@ -9,7 +9,8 @@ Ahora es su propio repositorio; la **API** (Cloudflare Worker), la **base de dat
 
 ## Cómo funciona
 
-- React + Vite + TypeScript + Tailwind 4 + React Router. Se despliega en Vercel (proyecto `woodland-peru-panel`).
+- React + Vite + TypeScript + Tailwind 4 + React Router. Se despliega en Vercel (proyecto `woodland-peru-panel`) con cada push a `main`.
+  El repositorio debe ser público: el plan Hobby de Vercel no despliega repositorios privados de una organización.
 - Toda la información viene de la API: `vercel.json` reenvía `/api/*` al Worker
   (`https://woodland-peru-api.woodland-peru.workers.dev`). El panel no decide permisos: el Worker y la RLS de Supabase lo hacen.
 - Inicio de sesión con Supabase Auth; `GET /api/admin/me` confirma que la persona es del equipo.
