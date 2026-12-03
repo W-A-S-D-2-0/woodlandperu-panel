@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import type { ListResponse, OrderDetail, OrderListItem, OrderPayment } from '../../../../shared/api/panel-contracts'
+import type { ListResponse, OrderDetail, OrderListItem, OrderPayment, SaleDraftListItem } from '../../../../shared/api/panel-contracts'
 import { ZoomableImage } from '../../../components/ui/AuthedImage'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useStaffSession } from '../../auth/auth-context'
@@ -125,6 +125,61 @@ function OrderList({ items, filter, isAdmin }: { items: OrderListItem[]; filter:
   )
 }
 
+/** Ventas a medio armar (el cliente aún no paga). No son pedidos: se retoman en Nueva venta. */
+function SaleDrafts() {
+  const { state, reload } = useAdminQuery<ListResponse<SaleDraftListItem>>('/sale-drafts')
+  const { run, pending, error } = useAdminAction()
+  const [asking, setAsking] = useState<string | null>(null)
+
+  // Sin borradores, o si no cargaron, no estorba: la lista de pedidos es lo principal.
+  if (state.status !== 'ok' || state.data.items.length === 0) return null
+
+  async function discard(id: string) {
+    if (await run('POST', `/sale-drafts/${id}/delete`)) {
+      setAsking(null)
+      reload()
+    }
+  }
+
+  return (
+    <Card title={`Borradores (${state.data.items.length})`}>
+      <p className="-mt-2 mb-4 text-lg text-carbon-600">Ventas armadas que esperan el pago. Aún no son pedidos ni apartan tablas.</p>
+      <ul className="grid gap-3">
+        {state.data.items.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-linea p-4">
+            <span className="grid min-w-0">
+              <span className="truncate text-xl font-bold text-carbon">{d.title}</span>
+              <span className="text-base text-carbon-600">Guardado {formatDateTime(d.updatedAt)}</span>
+            </span>
+            <span className="flex flex-wrap gap-3">
+              {asking === d.id ? (
+                <>
+                  <button type="button" className={dangerButton} disabled={pending} onClick={() => void discard(d.id)}>
+                    Sí, descartar
+                  </button>
+                  <button type="button" className={secondaryButton} onClick={() => setAsking(null)}>
+                    No
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link to={`/pedidos/nueva?borrador=${d.id}`} className={secondaryButton}>
+                    Seguir armando
+                  </Link>
+                  <button type="button" className="min-h-12 px-2 text-base font-bold text-alerta underline underline-offset-4" onClick={() => setAsking(d.id)}>
+                    Descartar
+                  </button>
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {error && <Notice>{error}</Notice>}
+    </Card>
+  )
+}
+
 export function OrdersPage() {
   useDocumentTitle('Pedidos')
   const { staff } = useStaffSession()
@@ -145,6 +200,7 @@ export function OrdersPage() {
           ) : undefined
         }
       />
+      {isAdmin && <SaleDrafts />}
       <QueryView state={state} onRetry={reload}>
         {({ items }) => <OrderList items={items} filter={filter} isAdmin={isAdmin} />}
       </QueryView>
@@ -212,9 +268,17 @@ function OrderProgress({ order, reload, canAct }: { order: OrderDetail; reload: 
   )
 }
 
-function OrderPayment({ order }: { order: OrderDetail }) {
+function OrderPayment({ order, reload }: { order: OrderDetail; reload: () => void }) {
   const paid = order.paymentStatus === 'paid'
   const pay = orderPaymentBadge(order)
+  const { run, pending, error } = useAdminAction()
+  const [asking, setAsking] = useState(false)
+  const canMark = order.status !== 'cancelled' && (order.paymentStatus === 'unpaid' || order.paymentStatus === 'failed')
+  const canReview = order.paymentStatus === 'pending'
+
+  const exec = async (path: string, body: unknown) => {
+    if (await run('POST', `/orders/${order.id}${path}`, body)) reload()
+  }
   return (
     <section
       aria-labelledby="pago"
@@ -240,6 +304,38 @@ function OrderPayment({ order }: { order: OrderDetail }) {
           {p.proofUrl && <ZoomableImage url={p.proofUrl} alt={`Constancia de pago: ${paymentMethodLabel(p)}`} />}
         </div>
       ))}
+      {canReview && (
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className={primaryButtonLarge} disabled={pending} onClick={() => void exec('/payment/review', { approved: true })}>
+            Sí llegó el dinero
+          </button>
+          <button type="button" className={secondaryButtonLarge} disabled={pending} onClick={() => void exec('/payment/review', { approved: false })}>
+            No llegó
+          </button>
+        </div>
+      )}
+      {/* Dos pasos: marcar pagado no se deshace desde el panel. */}
+      {canMark &&
+        (asking ? (
+          <div className="grid gap-3">
+            <p className="text-lg font-bold">¿Ya viste {formatMoney(order.total)} en la app o la cuenta del banco?</p>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className={primaryButtonLarge} disabled={pending} onClick={() => void exec('/payment/paid', {})}>
+                Sí, marcar como pagado
+              </button>
+              <button type="button" className={secondaryButtonLarge} disabled={pending} onClick={() => setAsking(false)}>
+                Todavía no
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <button type="button" className={primaryButtonLarge} onClick={() => setAsking(true)}>
+              Confirmar el pago
+            </button>
+          </div>
+        ))}
+      {error && <Notice>{error}</Notice>}
     </section>
   )
 }
@@ -334,27 +430,35 @@ function OrderNotes({ order, reload }: { order: OrderDetail; reload: () => void 
   const { run, pending, error } = useAdminAction()
   const [notes, setNotes] = useState(order.internalNotes ?? '')
   const [address, setAddress] = useState(order.shippingAddress ?? '')
+  // Se apaga al volver a escribir: así «Guardado» siempre habla de lo que se ve en pantalla.
+  const [saved, setSaved] = useState(false)
 
   async function save(event: FormEvent) {
     event.preventDefault()
     const result = await run('PATCH', `/orders/${order.id}`, { internalNotes: notes.trim(), shippingAddress: address.trim() })
-    if (result) reload()
+    if (result) {
+      setSaved(true)
+      reload()
+    }
   }
 
   return (
     <Card title="Entrega y notas del equipo">
       <form onSubmit={(e) => void save(e)} className="grid gap-4">
         <Field label="Dirección de entrega">
-          <input className={inputClass} maxLength={500} value={address} onChange={(e) => setAddress(e.target.value)} />
+          <input className={inputClass} maxLength={500} value={address} onChange={(e) => (setAddress(e.target.value), setSaved(false))} />
         </Field>
         <Field label="Notas del equipo" hint="Solo las ve el equipo, nunca el cliente.">
-          <textarea className={`${inputClass} py-3`} rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea className={`${inputClass} py-3`} rows={3} maxLength={2000} value={notes} onChange={(e) => (setNotes(e.target.value), setSaved(false))} />
         </Field>
         {error && <Notice>{error}</Notice>}
-        <div>
+        <div className="flex flex-wrap items-center gap-4">
           <button type="submit" className={secondaryButton} disabled={pending}>
             {pending ? 'Guardando…' : 'Guardar'}
           </button>
+          <p role="status" className="text-lg font-bold text-exito">
+            {saved && !pending ? '✓ Guardado' : ''}
+          </p>
         </div>
       </form>
     </Card>
@@ -442,7 +546,7 @@ export function OrderDetailPage() {
             <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
               <OrderItems order={order} />
               <div className="grid gap-6">
-                {isAdmin && <OrderPayment order={order} />}
+                {isAdmin && <OrderPayment order={order} reload={reload} />}
                 <OrderCustomer order={order} />
                 {order.deliveryEstimateNote && (
                   <Card title="Plazo estimado">
@@ -459,7 +563,7 @@ export function OrderDetailPage() {
 
             {isAdmin && (
               <>
-                <OrderNotes key={`${order.internalNotes}-${order.shippingAddress}`} order={order} reload={reload} />
+                <OrderNotes order={order} reload={reload} />
                 <CancelOrder order={order} reload={reload} />
               </>
             )}
