@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { ListResponse, OrderDetail, OrderListItem, OrderPayment, SaleDraftListItem } from '../../../../shared/api/panel-contracts'
 import { ZoomableImage } from '../../../components/ui/AuthedImage'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
@@ -511,6 +511,66 @@ function CancelOrder({ order, reload }: { order: OrderDetail; reload: () => void
   )
 }
 
+/** El backend rechaza borrar lo que ya salió del taller o está pagado; aquí solo se evita ofrecerlo. */
+const canDeleteOrder = (order: OrderDetail) =>
+  order.status !== 'shipped' && order.status !== 'delivered' && ['unpaid', 'failed', 'pending'].includes(order.paymentStatus)
+
+/** Eliminar va al final y en dos pasos: para pedidos de prueba o que ya no se harán. */
+function DeleteOrder({ order }: { order: OrderDetail }) {
+  const { run, pending, error } = useAdminAction()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+
+  if (!canDeleteOrder(order)) return null
+
+  async function remove() {
+    if (await run('POST', `/orders/${order.id}/delete`)) void navigate('/pedidos', { replace: true })
+  }
+
+  return (
+    <section aria-labelledby="eliminar-pedido" className="grid gap-4 rounded-2xl border-2 border-dashed border-alerta/30 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="eliminar-pedido" className="font-sans text-xl font-bold text-alerta">
+            ¿Es un pedido de prueba o ya no se hará?
+          </h2>
+          <p className="text-lg text-carbon-600">
+            {order.status === 'cancelled' ? 'Se borra de la lista de pedidos.' : 'Se cancela, las tablas apartadas vuelven al stock y se borra de la lista.'}
+          </p>
+        </div>
+        <button type="button" className={`${dangerButton} gap-2`} onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'No eliminar' : (
+            <>
+              <TrashIcon />
+              Eliminar
+            </>
+          )}
+        </button>
+      </div>
+      {open && (
+        <div className="grid gap-3">
+          <p className="text-lg">Se borra para siempre el pedido {order.code} con sus productos y sus capturas de pago. El chat del cliente se conserva. No se puede deshacer.</p>
+          <div>
+            <button type="button" className={`${dangerButton} gap-2`} disabled={pending} onClick={() => void remove()}>
+              <TrashIcon />
+              Sí, eliminar {order.code}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <Notice>{error}</Notice>}
+    </section>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />
+    </svg>
+  )
+}
+
 export function OrderDetailPage() {
   const { id = '' } = useParams()
   const { staff } = useStaffSession()
@@ -565,6 +625,7 @@ export function OrderDetailPage() {
               <>
                 <OrderNotes order={order} reload={reload} />
                 <CancelOrder order={order} reload={reload} />
+                <DeleteOrder order={order} />
               </>
             )}
           </div>
