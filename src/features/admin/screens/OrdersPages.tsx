@@ -472,7 +472,8 @@ function CancelOrder({ order, reload }: { order: OrderDetail; reload: () => void
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
-  if (!orderActions(order.status).some((a) => a.kind === 'cancel')) return null
+  // Si se puede eliminar, «Eliminar» ya cancela: solo queda para pedidos pagados que no se pueden borrar.
+  if (canDeleteOrder(order) || !orderActions(order.status).some((a) => a.kind === 'cancel')) return null
 
   async function cancel(event: FormEvent) {
     event.preventDefault()
