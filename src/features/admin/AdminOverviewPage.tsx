@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { ConversationListItem, DashboardResponse, ListResponse, OrderListItem } from '../../../shared/api/panel-contracts'
+import type { ConversationListItem, DashboardResponse, InventoryLevel, ListResponse, OrderListItem } from '../../../shared/api/panel-contracts'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useStaffSession } from '../auth/auth-context'
 import { NavIcon } from './nav-icons'
 import { formatMoney, needsPayment, plural } from './panel-logic'
+import { stockStatus } from './production-logic'
 import { firstName, greeting, pendingPhrase, todayLabel, todayTasks, type TodayTask } from './today-logic'
 import { useAdminQuery } from './use-admin-api'
 import { GrowthRings, listRow, listSurface, QueryView } from './ui'
@@ -51,9 +52,11 @@ function Today({ data, header }: { data: DashboardResponse; header: (pending: st
     state.status === 'ok' && state.data ? state.data.items.filter(keep).length : null
   const { state: waiting } = useAdminQuery<ListResponse<ConversationListItem>>('/conversations?status=needs_human')
   const { state: orders } = useAdminQuery<ListResponse<OrderListItem>>('/orders')
+  const { state: stock } = useAdminQuery<ListResponse<InventoryLevel>>('/inventory')
 
   const { tasks, calm } = todayTasks({
-    lowStock: data.lowStock.length,
+    // Mismo criterio que la pantalla Stock: agotadas y bajo el mínimo.
+    lowStock: count(stock, (level) => stockStatus(level).state !== 'ok'),
     quotesPending: data.quotesPending,
     ordersToConfirm: data.ordersByStatus.pending_confirmation ?? 0,
     ordersToCollect: count(orders, needsPayment),

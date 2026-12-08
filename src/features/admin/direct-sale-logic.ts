@@ -96,6 +96,20 @@ export function saleSubtotal(lines: readonly SaleLine[], priceOf: (line: SaleLin
   }, 0)
 }
 
+/** Aviso para la casilla de WhatsApp, más estricto que el servidor; undefined si está vacía o es válida. */
+export function phoneProblem(phone: string): string | undefined {
+  const compact = phone.replace(/[\s()-]/g, '')
+  // Celular peruano (con o sin 51) o, para extranjeros, un número con + y otro código de país.
+  if (compact === '' || /^(\+?51)?9\d{8}$/.test(compact) || /^\+(?!51)\d{7,15}$/.test(compact)) return undefined
+  return 'Revisa el número: un celular tiene 9 dígitos y empieza en 9. Si es de otro país, empieza con + y su código.'
+}
+
+/** Detecta letras de más tras el «.com» de los correos comunes; el resto lo valida el esquema. */
+export function emailProblem(email: string): string | undefined {
+  if (!/@(gmail|hotmail|outlook|yahoo)\.com[a-z]+$/i.test(email.trim())) return undefined
+  return 'Revisa el correo: sobran letras después de «.com».'
+}
+
 /** Valida con el mismo esquema que el servidor y arma el cuerpo de POST /api/admin/orders. */
 export function buildDirectOrder(values: SaleValues): { ok: true; body: DirectOrderInput } | { ok: false; errors: string[] } {
   const discount = parseDecimal(values.discount)
@@ -115,6 +129,9 @@ export function buildDirectOrder(values: SaleValues): { ok: true; body: DirectOr
   }
 
   const c = values.customer
+  const contactProblems = [phoneProblem(c.phone), emailProblem(c.email)].filter((m) => m !== undefined)
+  if (contactProblems.length > 0) return { ok: false, errors: contactProblems }
+
   const candidate = {
     channel: values.channel,
     customer: {

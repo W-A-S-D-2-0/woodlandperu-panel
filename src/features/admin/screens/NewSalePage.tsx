@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router'
 import type { ListResponse, PanelProduct, PanelVariant, SaleDraft } from '../../../../shared/api/panel-contracts'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import {
+  emailProblem,
+  phoneProblem,
   addVariantLine,
   buildDirectOrder,
   draftTitle,
@@ -169,7 +171,7 @@ function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleD
         <Step n={1} title="¿Quién compra?">
           <div className="grid gap-4">
             <Segmented wrap label="Tipo de cliente" options={typeOptions} value={values.customer.type} onChange={(id) => setCustomer('type', id)} />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               {values.customer.type === 'business' && (
                 <Field label="Empresa">
                   <input className={inputClass} maxLength={200} value={values.customer.companyName} onChange={(e) => setCustomer('companyName', e.target.value)} />
@@ -187,14 +189,16 @@ function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleD
                   />
                 </Field>
               )}
-              <Field label={values.customer.type === 'business' ? 'Nombre del contacto' : 'Nombre y apellido'}>
-                <input className={inputClass} maxLength={160} autoComplete="off" value={values.customer.fullName} onChange={(e) => setCustomer('fullName', e.target.value)} />
-              </Field>
-              <Field label="Celular o WhatsApp">
-                <input className={inputClass} type="tel" autoComplete="off" value={values.customer.phone} onChange={(e) => setCustomer('phone', e.target.value)} />
-              </Field>
-              <Field label="Correo (opcional)" hint="Si el cliente ya existe con este correo o celular, se usa el mismo.">
+              <div className="sm:col-span-2">
+                <Field label={values.customer.type === 'business' ? 'Nombre del contacto' : 'Nombre y apellido'}>
+                  <input className={inputClass} maxLength={160} autoComplete="off" value={values.customer.fullName} onChange={(e) => setCustomer('fullName', e.target.value)} />
+                </Field>
+              </div>
+              <Field label="Correo (opcional)" hint={emailProblem(values.customer.email) ?? 'Si el cliente ya existe con este correo o celular, se usa el mismo.'}>
                 <input className={inputClass} type="email" maxLength={254} autoComplete="off" value={values.customer.email} onChange={(e) => setCustomer('email', e.target.value)} />
+              </Field>
+              <Field label="Celular o WhatsApp" hint={phoneProblem(values.customer.phone)}>
+                <input className={inputClass} type="tel" inputMode="tel" autoComplete="off" value={values.customer.phone} onChange={(e) => setCustomer('phone', e.target.value.replace(/[^\d+ ()-]/g, ''))} />
               </Field>
             </div>
             <div className="grid gap-2">

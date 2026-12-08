@@ -223,7 +223,7 @@ function Report({ report }: { report: ReportPayload }) {
           <Figure
             label="Personas que escribieron"
             value={inquiries.conversations}
-            hint={`${inquiries.handedOff} necesitaron al equipo`}
+            hint={plural(inquiries.handedOff, 'necesitó al equipo', 'necesitaron al equipo')}
             to="/conversaciones?estado=todas"
           />
           <Figure

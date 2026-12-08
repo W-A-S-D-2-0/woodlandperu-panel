@@ -1,7 +1,8 @@
 /** Pantalla «Hoy»: qué tiene que hacer el equipo, en frases simples. Sin React: se prueba sola. */
 
 export interface TodayInput {
-  lowStock: number
+  /** Tablas agotadas o bajo el mínimo; null mientras carga. */
+  lowStock: number | null
   quotesPending: number
   ordersToConfirm: number
   /** null mientras carga: no se muestra ni como tarea ni como «en orden». */
@@ -43,8 +44,8 @@ const defs: TaskDef[] = [
     count: (i) => i.lowStock,
     tone: 'alert',
     icon: 'inventario',
-    title: (n) => one(n, '1 tabla llegó a su mínimo', '{n} tablas llegaron a su mínimo'),
-    detail: 'Conviene producir antes de que se agoten.',
+    title: (n) => one(n, '1 tabla necesita producción', '{n} tablas necesitan producción'),
+    detail: 'Están agotadas o llegaron a su mínimo.',
     action: 'Ver stock',
     to: '/inventario',
     calm: 'Stock sobre el mínimo',

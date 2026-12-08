@@ -20,7 +20,7 @@ describe('todayTasks', () => {
   it('pone primero el stock bajo y concuerda singular y plural', () => {
     const { tasks } = todayTasks({ ...calmDay, quotesPending: 6, lowStock: 1, ordersToCollect: 5 })
     expect(tasks.map((t) => t.id)).toEqual(['stock', 'cobrar', 'cotizaciones'])
-    expect(tasks[0]).toMatchObject({ tone: 'alert', title: '1 tabla llegó a su mínimo', to: '/inventario' })
+    expect(tasks[0]).toMatchObject({ tone: 'alert', title: '1 tabla necesita producción', to: '/inventario' })
     expect(tasks[1]?.title).toBe('5 pedidos esperan confirmar el pago')
     expect(tasks[2]?.title).toBe('6 cotizaciones esperan tu respuesta')
   })

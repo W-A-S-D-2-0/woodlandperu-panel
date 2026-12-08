@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addVariantLine, buildDirectOrder, draftTitle, emptySale, saleFromDraft, lineTotal, saleSubtotal, saleSummary, stepQuantity, suggestedPrice, type SaleLine, type SaleValues } from './direct-sale-logic'
+import { addVariantLine, buildDirectOrder, draftTitle, emptySale, phoneProblem, saleFromDraft, lineTotal, saleSubtotal, saleSummary, stepQuantity, suggestedPrice, type SaleLine, type SaleValues } from './direct-sale-logic'
 
 const VARIANT = '3f2b8c1e-5d4a-4e7b-9a10-2c6d8e9f0a1b'
 const line = (over: Partial<SaleLine> = {}): SaleLine => ({
@@ -79,6 +79,30 @@ describe('buildDirectOrder', () => {
     expect(marked.ok && marked.body.withIgv).toBe(true)
     const business = buildDirectOrder(sale({ customer: { ...sale().customer, type: 'business', companyName: 'Acme SAC', ruc: '20601234565' } }))
     expect(business.ok && business.body.withIgv).toBe(true)
+  })
+})
+
+describe('phoneProblem', () => {
+  it('no avisa si está vacío o es un número completo', () => {
+    for (const ok of ['', '  ', '987 654 321', '+51 987-654-321']) expect(phoneProblem(ok)).toBeUndefined()
+  })
+
+  it('avisa si hay un nombre, faltan dígitos o hay dos números', () => {
+    for (const bad of ['TAMAYO', '98765', '987654321 912345678']) expect(phoneProblem(bad)).toMatch(/Revisa el número/)
+  })
+})
+
+describe('contacto mal escrito', () => {
+  const withContact = (over: Partial<SaleValues['customer']>) => buildDirectOrder(sale({ customer: { ...sale().customer, ...over } }))
+
+  it('en Perú exige un celular de 9 dígitos que empiece en 9', () => {
+    for (const ok of ['987654321', '+51 987 654 321', '51987654321', '+1 415 555 2671']) expect(withContact({ phone: ok }).ok).toBe(true)
+    for (const bad of ['98564231455', '187654321', '+51 98765']) expect(withContact({ phone: bad }).ok).toBe(false)
+  })
+
+  it('rechaza letras sobrantes después del .com de un correo común', () => {
+    expect(withContact({ email: 'pedro@gmail.comkksl' })).toMatchObject({ ok: false, errors: [expect.stringMatching(/correo/)] })
+    for (const ok of ['pedro@gmail.com', 'ana@yahoo.com.pe', 'ventas@empresa.pe']) expect(withContact({ email: ok }).ok).toBe(true)
   })
 })
 
