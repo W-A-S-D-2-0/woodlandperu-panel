@@ -14,4 +14,7 @@ export const modelPhotos: Record<string, ModelPhoto> = {
   'bosques-amazonicos': { name: 'Bosques Amazónicos', src: '/images/oficial/bosques-amazonicos.jpg', width: 512, height: 768, alt: 'Tabla de presentación con pan, queso fresco, higos y miel' },
   huambrilla: { name: 'Huambrilla', src: '/images/oficial/huambrilla-piqueo.jpg', width: 533, height: 800, alt: 'Tabla Huambrilla con embutidos, quesos, frutos secos y frutas para compartir' },
   nanito: { name: 'Ñañito', src: '/images/oficial/nanito.jpg', width: 512, height: 768, alt: 'Tabla Ñañito con un sándwich y papas en un servicio individual' },
+  pishcota: { name: 'Pishcota', src: '/images/oficial/pishcota.webp', width: 1024, height: 1024, alt: 'Tabla Pishcota con asas, con carne en láminas, quesos y piña' },
+  nuiti: { name: 'Nuiti', src: '/images/oficial/nuiti.webp', width: 1024, height: 1024, alt: 'Tabla Nuiti con quesos, embutidos y frutas' },
+  'butcher-chunky-pro': { name: 'Butcher Chunky Pro', src: '/images/oficial/butcher-chunky-pro-entera.webp', width: 1024, height: 1024, alt: 'Tabla Butcher Chunky Pro con canal y asa lateral' },
 }
