@@ -147,14 +147,17 @@ describe('elegir tablas y resumen', () => {
     expect(lineTotal(line({ quantity: '2', unitPrice: '90.50' }), priceOf)).toBe(181)
     expect(lineTotal(line({ variantId: undefined, unitPrice: '' }), priceOf)).toBeNull()
     const summary = saleSummary([line({ quantity: '2' }), line({ key: 'b', variantId: undefined })], '20', priceOf)
-    expect(summary).toEqual({ subtotal: 200, discount: 20, igv: 0, total: 180, missingPrices: 1 })
+    expect(summary).toEqual({ subtotal: 200, discount: 20, base: 180, igv: 0, engraving: 0, shipping: 0, total: 180, missingPrices: 1 })
     expect(saleSummary([line({ quantity: '1' })], '500', priceOf).total).toBe(0)
     expect(saleSummary([line({ quantity: '1' })], 'abc', priceOf).discount).toBe(0)
   })
 
   it('suma el IGV de 18 % sobre el total con descuento', () => {
     const priceOf = () => 100
-    expect(saleSummary([line({ quantity: '2' })], '20', priceOf, true)).toEqual({ subtotal: 200, discount: 20, igv: 32.4, total: 212.4, missingPrices: 0 })
+    expect(saleSummary([line({ quantity: '2' })], '20', priceOf, true)).toEqual({ subtotal: 200, discount: 20, base: 180, igv: 27.46, engraving: 0, shipping: 0, total: 180, missingPrices: 0 })
+    // Grabados y delivery se suman sin IGV: el IGV sale solo de las tablas.
+    const extras = saleSummary([line({ quantity: '2' })], '20', priceOf, true, { engraving: '30', shipping: '15.5' })
+    expect(extras).toMatchObject({ igv: 27.46, engraving: 30, shipping: 15.5, total: 225.5 })
     expect(saleSummary([line({ quantity: '2' })], '', priceOf).igv).toBe(0)
   })
 })

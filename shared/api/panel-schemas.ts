@@ -107,6 +107,22 @@ export const orderPatch = z
 
 export const customerNoteBody = z.object({ body: z.string().trim().min(1).max(2000) })
 
+/** PATCH /api/admin/customers/:id: corregir los datos de contacto (p. ej. una venta guardada con otro nombre). */
+export const customerPatch = z
+  .object({
+    fullName: z.string().trim().min(1, 'Escribe el nombre.').max(160, 'El nombre es muy largo.').optional(),
+    companyName: optionalText(200).nullable().optional(),
+    email: z.union([z.literal(''), z.email('Escribe un correo válido.').max(254)]).nullable().optional(),
+    phone: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/[\s().-]/g, ''))
+      .pipe(z.union([z.literal(''), z.string().regex(/^\+?[0-9]{7,15}$/, 'Escribe un celular válido.')]))
+      .nullable()
+      .optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'No hay cambios que guardar.' })
+
 /** PATCH /api/admin/me: la persona cambia su propio nombre (el rol no se toca desde aquí). */
 export const myProfileBody = z
   .object({ fullName: z.string().trim().min(2, 'Escribe tu nombre.').max(120, 'El nombre es muy largo.') })
@@ -141,6 +157,9 @@ export const directOrderBody = z
     customer: directOrderCustomer,
     items: z.array(directOrderItem).min(1, 'Agrega al menos un producto.').max(50),
     discountTotal: money.default(0),
+    /** Grabados y delivery: se cobran aparte, sin IGV. */
+    engravingTotal: money.default(0),
+    shippingTotal: money.default(0),
     /** Con IGV (18 %). Una empresa lo lleva siempre; para una persona es opcional. */
     withIgv: z.boolean().default(false),
     shippingAddress: optionalText(500).optional(),

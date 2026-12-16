@@ -32,6 +32,9 @@ export interface SaleValues {
   customer: SaleCustomerValues
   lines: SaleLine[]
   discount: string
+  /** Grabados y delivery en soles: se cobran aparte y no llevan IGV. */
+  engraving: string
+  shipping: string
   shippingAddress: string
   internalNotes: string
   /** Con IGV. Una empresa lo lleva siempre (ver `appliesIgv`); para una persona lo marca el equipo. */
@@ -45,6 +48,8 @@ export const emptySale = (): SaleValues => ({
   customer: { type: 'individual', fullName: '', companyName: '', ruc: '', email: '', phone: '' },
   lines: [],
   discount: '',
+  engraving: '',
+  shipping: '',
   shippingAddress: '',
   internalNotes: '',
   withIgv: false,
@@ -74,7 +79,7 @@ export function saleFromDraft(data: Record<string, unknown>): SaleValues {
   }
 }
 
-/** IGV del Perú (18 %). El cálculo que vale es el de la base de datos; aquí solo se muestra. */
+/** IGV del Perú (18 %). Los precios ya lo incluyen: se desglosa, no se suma. El cálculo que vale es el de la base. */
 export const IGV_RATE = 0.18
 
 /** Una empresa compra siempre con IGV; una persona, solo si se marcó. */
@@ -114,6 +119,10 @@ export function emailProblem(email: string): string | undefined {
 export function buildDirectOrder(values: SaleValues): { ok: true; body: DirectOrderInput } | { ok: false; errors: string[] } {
   const discount = parseDecimal(values.discount)
   if (Number.isNaN(discount)) return { ok: false, errors: ['El descuento no es válido (máximo 2 decimales).'] }
+  const engraving = parseDecimal(values.engraving)
+  if (Number.isNaN(engraving)) return { ok: false, errors: ['El monto de grabados no es válido (máximo 2 decimales).'] }
+  const shipping = parseDecimal(values.shipping)
+  if (Number.isNaN(shipping)) return { ok: false, errors: ['El monto de delivery no es válido (máximo 2 decimales).'] }
 
   const items: Record<string, unknown>[] = []
   for (const [index, line] of values.lines.entries()) {
@@ -144,6 +153,8 @@ export function buildDirectOrder(values: SaleValues): { ok: true; body: DirectOr
     },
     items,
     discountTotal: discount ?? 0,
+    engravingTotal: engraving ?? 0,
+    shippingTotal: shipping ?? 0,
     withIgv: appliesIgv(values),
     shippingAddress: blank(values.shippingAddress),
     internalNotes: blank(values.internalNotes),
@@ -181,18 +192,37 @@ export function lineTotal(line: SaleLine, priceOf: (line: SaleLine) => number | 
   return Math.round(price * qty * 100) / 100
 }
 
-/** Resumen de la venta: total a cobrar (sin bajar de 0, con IGV si corresponde) y cuántas filas aún no tienen precio. */
-export function saleSummary(lines: readonly SaleLine[], discountText: string, priceOf: (line: SaleLine) => number | null, withIgv = false) {
+/** Monto escrito en soles; vacío o no válido cuenta 0 (el error se muestra al crear la venta). */
+const amount = (text = '') => {
+  const value = parseDecimal(text)
+  return value !== null && !Number.isNaN(value) ? value : 0
+}
+
+/**
+ * Resumen de la venta: las tablas (sin bajar de 0; el IGV va incluido y se desglosa solo de ellas), más grabados y
+ * delivery tal cual, y cuántas filas aún no tienen precio.
+ */
+export function saleSummary(
+  lines: readonly SaleLine[],
+  discountText: string,
+  priceOf: (line: SaleLine) => number | null,
+  withIgv = false,
+  extras: { engraving?: string; shipping?: string } = {},
+) {
   const subtotal = saleSubtotal(lines, priceOf)
-  const discount = parseDecimal(discountText)
-  const validDiscount = discount !== null && !Number.isNaN(discount) ? discount : 0
-  const base = Math.max(0, Math.round((subtotal - validDiscount) * 100) / 100)
-  const igv = withIgv ? Math.round(base * IGV_RATE * 100) / 100 : 0
+  const discount = amount(discountText)
+  const base = Math.max(0, Math.round((subtotal - discount) * 100) / 100)
+  const igv = withIgv ? Math.round((base - base / (1 + IGV_RATE)) * 100) / 100 : 0
+  const engraving = amount(extras.engraving)
+  const shipping = amount(extras.shipping)
   return {
     subtotal,
-    discount: validDiscount,
+    discount,
+    base,
     igv,
-    total: Math.round((base + igv) * 100) / 100,
+    engraving,
+    shipping,
+    total: Math.round((base + engraving + shipping) * 100) / 100,
     missingPrices: lines.filter((l) => lineTotal(l, priceOf) === null).length,
   }
 }

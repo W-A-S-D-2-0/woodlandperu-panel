@@ -137,7 +137,7 @@ function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleD
   }
   const withIgv = appliesIgv(values)
   const isBusiness = values.customer.type === 'business'
-  const summary = saleSummary(values.lines, values.discount, priceOf, withIgv)
+  const summary = saleSummary(values.lines, values.discount, priceOf, withIgv, values)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -289,6 +289,14 @@ function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleD
               </ul>
             </div>
           )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Grabados (S/)" hint="Monto total de los grabados. No lleva IGV.">
+              <input className={inputClass} inputMode="decimal" placeholder="0.00" value={values.engraving} onChange={(e) => set('engraving', e.target.value)} />
+            </Field>
+            <Field label="Delivery (S/)" hint="Lo que cuesta el envío. No lleva IGV.">
+              <input className={inputClass} inputMode="decimal" placeholder="0.00" value={values.shipping} onChange={(e) => set('shipping', e.target.value)} />
+            </Field>
+          </div>
         </Step>
 
         <Step n={3} title="Entrega y confirmación">
@@ -368,7 +376,7 @@ function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleD
           </ul>
         )}
         <dl className="grid gap-1 border-t border-beige/20 pt-4 text-base">
-          {(summary.discount > 0 || withIgv) && (
+          {summary.discount > 0 && (
             <div className="flex justify-between">
               <dt>Subtotal</dt>
               <dd>{formatMoney(summary.subtotal)}</dd>
@@ -381,9 +389,27 @@ function SaleForm({ products, draft }: { products: PanelProduct[]; draft?: SaleD
             </div>
           )}
           {withIgv && (
+            <>
+              <div className="flex justify-between">
+                <dt>Subtotal sin IGV</dt>
+                <dd>{formatMoney(summary.base - summary.igv)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>IGV (18 %)</dt>
+                <dd>{formatMoney(summary.igv)}</dd>
+              </div>
+            </>
+          )}
+          {summary.engraving > 0 && (
             <div className="flex justify-between">
-              <dt>IGV (18 %)</dt>
-              <dd>{formatMoney(summary.igv)}</dd>
+              <dt>Grabados</dt>
+              <dd>{formatMoney(summary.engraving)}</dd>
+            </div>
+          )}
+          {summary.shipping > 0 && (
+            <div className="flex justify-between">
+              <dt>Delivery</dt>
+              <dd>{formatMoney(summary.shipping)}</dd>
             </div>
           )}
           <div className="flex items-baseline justify-between">

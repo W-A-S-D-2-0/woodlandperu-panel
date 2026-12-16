@@ -427,7 +427,7 @@ function QuoteView({ quote, reload }: { quote: QuoteDetail; reload: () => void }
               </div>
             ) : (
               <>
-                {(quote.discountTotal > 0 || quote.igvTotal > 0) && (
+                {quote.discountTotal > 0 && (
                   <div className="flex justify-between text-carbon-600">
                     <dt>Subtotal</dt>
                     <dd>{formatMoney(quote.subtotal)}</dd>
@@ -440,10 +440,16 @@ function QuoteView({ quote, reload }: { quote: QuoteDetail; reload: () => void }
                   </div>
                 )}
                 {quote.igvTotal > 0 && (
-                  <div className="flex justify-between text-carbon-600">
-                    <dt>IGV (18 %)</dt>
-                    <dd>{formatMoney(quote.igvTotal)}</dd>
-                  </div>
+                  <>
+                    <div className="flex justify-between text-carbon-600">
+                      <dt>Subtotal sin IGV</dt>
+                      <dd>{formatMoney(quote.total - quote.igvTotal)}</dd>
+                    </div>
+                    <div className="flex justify-between text-carbon-600">
+                      <dt>IGV (18 %)</dt>
+                      <dd>{formatMoney(quote.igvTotal)}</dd>
+                    </div>
+                  </>
                 )}
                 <div className="flex justify-between text-xl font-bold">
                   <dt>Total</dt>

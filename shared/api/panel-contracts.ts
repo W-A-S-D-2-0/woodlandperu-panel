@@ -179,6 +179,8 @@ export interface OrderDetail extends OrderListItem {
   quoteId: string | null
   subtotal: number
   discountTotal: number
+  /** Grabados y delivery se cobran aparte y no llevan IGV. */
+  engravingTotal: number
   shippingTotal: number
   /** 0 o 0.18. */
   igvRate: number

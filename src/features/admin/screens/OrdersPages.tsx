@@ -340,9 +340,62 @@ function OrderPayment({ order, reload }: { order: OrderDetail; reload: () => voi
   )
 }
 
-function OrderCustomer({ order }: { order: OrderDetail }) {
+/** Corregir los datos del cliente desde el pedido (p. ej. una venta que quedó a nombre de «Woodland peru»). */
+function EditCustomer({ customer, onDone }: { customer: NonNullable<OrderDetail['customer']>; onDone: (saved: boolean) => void }) {
+  const { run, pending, error } = useAdminAction()
+  const [values, setValues] = useState({
+    fullName: customer.fullName,
+    companyName: customer.companyName ?? '',
+    phone: customer.phone ?? '',
+    email: customer.email ?? '',
+  })
+  const set = (key: keyof typeof values) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [key]: e.target.value }))
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (await run('PATCH', `/customers/${customer.id}`, values)) onDone(true)
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} className="grid gap-4">
+      <Field label="Nombre">
+        <input className={inputClass} required maxLength={160} value={values.fullName} onChange={set('fullName')} />
+      </Field>
+      {customer.companyName !== null && (
+        <Field label="Empresa">
+          <input className={inputClass} maxLength={200} value={values.companyName} onChange={set('companyName')} />
+        </Field>
+      )}
+      <Field label="Celular">
+        <input className={inputClass} type="tel" inputMode="tel" maxLength={20} value={values.phone} onChange={set('phone')} />
+      </Field>
+      <Field label="Correo" hint="Se cambian en todos los pedidos de este cliente.">
+        <input className={inputClass} type="email" maxLength={254} value={values.email} onChange={set('email')} />
+      </Field>
+      {error && <Notice>{error}</Notice>}
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" className={secondaryButton} disabled={pending}>
+          {pending ? 'Guardando…' : 'Guardar'}
+        </button>
+        <button type="button" className="min-h-12 px-3 text-lg font-bold text-madera-700 hover:underline" onClick={() => onDone(false)}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function OrderCustomer({ order, reload }: { order: OrderDetail; reload: () => void }) {
   const customer = order.customer
   const wa = whatsappLink(customer?.phone)
+  const [editing, setEditing] = useState(false)
+  if (customer && editing) {
+    return (
+      <Card title="Cliente">
+        <EditCustomer customer={customer} onDone={(saved) => (setEditing(false), saved && reload())} />
+      </Card>
+    )
+  }
   return (
     <Card title="Cliente">
       {customer ? (
@@ -353,11 +406,16 @@ function OrderCustomer({ order }: { order: OrderDetail }) {
           {customer.phone && <p className="text-carbon-600">Celular: {customer.phone}</p>}
           {customer.email && <p className="break-all text-carbon-600">{customer.email}</p>}
           {order.shippingAddress && <p className="text-carbon-600">Entregar en: {order.shippingAddress}</p>}
-          {wa && (
-            <a href={wa} target="_blank" rel="noreferrer" className={`${secondaryButton} mt-2`}>
-              Escribir por WhatsApp
-            </a>
-          )}
+          <div className="mt-2 flex flex-wrap gap-3">
+            {wa && (
+              <a href={wa} target="_blank" rel="noreferrer" className={secondaryButton}>
+                Escribir por WhatsApp
+              </a>
+            )}
+            <button type="button" className={secondaryButton} onClick={() => setEditing(true)}>
+              Editar datos
+            </button>
+          </div>
         </div>
       ) : (
         <p className="text-lg text-carbon-600">Los datos del cliente solo los ve administración.</p>
@@ -393,28 +451,41 @@ function OrderItems({ order }: { order: OrderDetail }) {
         ))}
       </ul>
       <dl className="mt-5 grid gap-1 border-t border-linea pt-4 text-lg">
-        {(order.discountTotal > 0 || order.shippingTotal > 0 || order.igvTotal > 0) && (
-          <div className="flex justify-between text-carbon-600">
-            <dt>Subtotal</dt>
-            <dd>{formatMoney(order.subtotal)}</dd>
-          </div>
-        )}
         {order.discountTotal > 0 && (
+          <>
+            <div className="flex justify-between text-carbon-600">
+              <dt>Subtotal</dt>
+              <dd>{formatMoney(order.subtotal)}</dd>
+            </div>
+            <div className="flex justify-between text-carbon-600">
+              <dt>Descuento</dt>
+              <dd>− {formatMoney(order.discountTotal)}</dd>
+            </div>
+          </>
+        )}
+        {/* El IGV sale solo de las tablas; grabados y delivery van tal cual. */}
+        {order.igvTotal > 0 && (
+          <>
+            <div className="flex justify-between text-carbon-600">
+              <dt>Subtotal sin IGV</dt>
+              <dd>{formatMoney(order.subtotal - order.discountTotal - order.igvTotal)}</dd>
+            </div>
+            <div className="flex justify-between text-carbon-600">
+              <dt>IGV (18 %)</dt>
+              <dd>{formatMoney(order.igvTotal)}</dd>
+            </div>
+          </>
+        )}
+        {order.engravingTotal > 0 && (
           <div className="flex justify-between text-carbon-600">
-            <dt>Descuento</dt>
-            <dd>− {formatMoney(order.discountTotal)}</dd>
+            <dt>Grabados</dt>
+            <dd>{formatMoney(order.engravingTotal)}</dd>
           </div>
         )}
         {order.shippingTotal > 0 && (
           <div className="flex justify-between text-carbon-600">
-            <dt>Envío</dt>
+            <dt>Delivery</dt>
             <dd>{formatMoney(order.shippingTotal)}</dd>
-          </div>
-        )}
-        {order.igvTotal > 0 && (
-          <div className="flex justify-between text-carbon-600">
-            <dt>IGV (18 %)</dt>
-            <dd>{formatMoney(order.igvTotal)}</dd>
           </div>
         )}
         <div className="flex justify-between text-xl font-bold">
@@ -608,7 +679,7 @@ export function OrderDetailPage() {
               <OrderItems order={order} />
               <div className="grid gap-6">
                 {isAdmin && <OrderPayment order={order} reload={reload} />}
-                <OrderCustomer order={order} />
+                <OrderCustomer order={order} reload={reload} />
                 {order.deliveryEstimateNote && (
                   <Card title="Plazo estimado">
                     <p className="text-lg">{order.deliveryEstimateNote}</p>
